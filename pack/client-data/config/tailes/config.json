@@ -1,0 +1,234 @@
+{
+  "general": {
+    "adminCommand": "tailes",
+    "adminCommandAliases": [
+      "tales"
+    ],
+    "adminPermissionLevel": 2,
+    "autosaveMinutes": 5,
+    "combatTagSeconds": 30,
+    "language": "fr",
+    "chatPrefix": "[Tailes]"
+  },
+  "economy": {
+    "bootstrapDefaultCurrency": true,
+    "dailyReward": {},
+    "dailyCooldownHours": 24,
+    "dailyEnabled": true,
+    "startingBalance": 0,
+    "maxTransaction": 1000000000000,
+    "maxTier": 0,
+    "physicalWithdraw": true,
+    "physicalMarker": true,
+    "maxPhysicalWithdraw": 2304
+  },
+  "factions": {
+    "definitions": [
+      {
+        "id": "anges",
+        "displayName": "Anges",
+        "color": "aqua",
+        "originId": "empyrium_origins:angel",
+        "borderBlock": "minecraft:white_wool",
+        "iconItem": "minecraft:feather",
+        "description": [
+          "Entité céleste sur Empyrium,",
+          "vous évitez les combats inutiles,",
+          "vous observez juste le monde."
+        ],
+        "traits": [
+          "Présence Divine : les monstres ne vous attaquent pas",
+          "Vitalisé : 4 cœurs en plus",
+          "S'envoler : propulsion vers le haut",
+          "Vol Gracieux : vol plané sans élytre",
+          "Chute de Plume : immunisé aux dégâts de chute",
+          "-Vulnérable : 40 % de dégâts subis en plus"
+        ],
+        "powers": {
+          "maxHealthBonus": 8.0,
+          "speedMultiplier": 0.0,
+          "breakSpeedMultiplier": 0.0,
+          "damageDealtMultiplier": 0.0,
+          "damageTakenMultiplier": 1.4,
+          "fallImmunity": true,
+          "preventTargeting": true,
+          "elytraFlight": true,
+          "launch": {
+            "enabled": true,
+            "speed": 0.7,
+            "cooldownSeconds": 3,
+            "onlyInAir": false
+          },
+          "effects": [],
+          "attributes": []
+        }
+      },
+      {
+        "id": "faunides",
+        "displayName": "Faunides",
+        "color": "dark_green",
+        "originId": "empyrium_origins:faunid",
+        "borderBlock": "minecraft:cherry_leaves",
+        "iconItem": "minecraft:oak_sapling",
+        "description": [
+          "Animal intelligent et anthropomorphe",
+          "aux sens et capacités aiguisés.",
+          "Vous préférez la magie et",
+          "les endroits naturels."
+        ],
+        "traits": [
+          "Force Sauvage : 50 % de dégâts en plus",
+          "Vitalisé : 4 cœurs en plus",
+          "Agile : 30 % plus rapide",
+          "-Vulnérable : 40 % de dégâts subis en plus"
+        ],
+        "powers": {
+          "maxHealthBonus": 8.0,
+          "speedMultiplier": 0.3,
+          "breakSpeedMultiplier": 0.0,
+          "damageDealtMultiplier": 0.5,
+          "damageTakenMultiplier": 1.4,
+          "fallImmunity": false,
+          "preventTargeting": false,
+          "elytraFlight": false,
+          "launch": {
+            "enabled": false,
+            "speed": 0.7,
+            "cooldownSeconds": 3,
+            "onlyInAir": false
+          },
+          "effects": [],
+          "attributes": []
+        }
+      },
+      {
+        "id": "humains",
+        "displayName": "Humains",
+        "color": "gold",
+        "originId": "empyrium_origins:human",
+        "borderBlock": "minecraft:bricks",
+        "iconItem": "minecraft:iron_pickaxe",
+        "description": [
+          "Cueilleur et mineur résilient",
+          "qui aime la technologie",
+          "et l'invention."
+        ],
+        "traits": [
+          "Résilient : 30 % de dégâts en moins",
+          "Dur Travail : casse les blocs 50 % plus vite"
+        ],
+        "powers": {
+          "maxHealthBonus": 0.0,
+          "speedMultiplier": 0.0,
+          "breakSpeedMultiplier": 0.5,
+          "damageDealtMultiplier": 0.0,
+          "damageTakenMultiplier": 0.7,
+          "fallImmunity": false,
+          "preventTargeting": false,
+          "elytraFlight": false,
+          "launch": {
+            "enabled": false,
+            "speed": 0.7,
+            "cooldownSeconds": 3,
+            "onlyInAir": false
+          },
+          "effects": [],
+          "attributes": []
+        }
+      }
+    ],
+    "lockJoinAfterFirst": true,
+    "applyOrigins": false,
+    "originLayer": "origins:origin",
+    "originsModIds": [
+      "origins"
+    ],
+    "originsForce": false,
+    "originsCommand": "origin set {player} {layer} {origin}",
+    "capitalNoBuild": true,
+    "capitalNoPvp": true,
+    "capitalNoMobGrief": true,
+    "defaultOriginId": "origins:human",
+    "allowNoFaction": true,
+    "mayor": {
+      "enabled": true,
+      "electionDurationHours": 48,
+      "termDays": 30,
+      "autoElections": true,
+      "minMembers": 2,
+      "canSetCapital": false
+    },
+    "capitalNoExplosions": true,
+    "nameTagPrefix": true,
+    "tagDisplay": "below_name",
+    "tagFormat": "[{faction}]",
+    "colorPlayerName": false,
+    "chooserOnJoin": true,
+    "chooserDelayTicks": 60,
+    "chooserDelayWithMagicTicks": 320,
+    "forceChoice": false
+  },
+  "communities": {
+    "enabled": true,
+    "maxFounded": 1,
+    "maxMembers": 0,
+    "maxSuperiors": 3,
+    "maxZoneSide": 256,
+    "maxZoneArea": 40000,
+    "zoneInsideFactionCapital": false,
+    "zoneNoBuild": true,
+    "zoneBuildStaffOnly": true,
+    "zoneNoPvp": false,
+    "creationCost": 0,
+    "creationCurrency": "",
+    "maxNameLength": 24,
+    "maxDescriptionLength": 200,
+    "maxRulesLength": 1000,
+    "maxMotdLength": 200,
+    "maxSlots": 0
+  },
+  "plots": {
+    "defaultPrice": 1000,
+    "defaultCurrency": "",
+    "holograms": true,
+    "hologramHeight": 6,
+    "blocksPerTick": 2000,
+    "snapshotOnCreate": true,
+    "resalePayout": true,
+    "resaleCooldownMinutes": 60,
+    "protectionCheckIntervalTicks": 10,
+    "protectFromExplosions": true,
+    "noMobGrief": true,
+    "signBlock": "minecraft:oak_sign"
+  },
+  "schematics": {
+    "folder": "schematics",
+    "maxBlocks": 200000,
+    "blocksPerTick": 500,
+    "previewMaxBlocks": 8000,
+    "requireInventoryBlocks": true,
+    "consumeBlocks": true,
+    "adminsBypassPlot": true,
+    "copyBlockEntities": true,
+    "installExamples": true
+  },
+  "shop": {
+    "adminShopEnabled": true,
+    "playerShopEnabled": true,
+    "maxListingsPerPlayer": 27
+  },
+  "sidebar": {
+    "hudEnabled": true,
+    "scoreboardFallback": true,
+    "title": "Empyrium"
+  },
+  "compat": {
+    "neoforgeEventBridge": true,
+    "permissions": true,
+    "luckPermsPrefix": true,
+    "luckPermsSuffix": true,
+    "placeholders": true,
+    "factionTags": true,
+    "factionTagPrefix": "tailes.faction."
+  }
+}

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Empyrium Pack Dashboard</title>
+    <style>
+      :root {
+        --bg: #12141c;
+        --panel: #1a1e2a;
+        --border: #2a3040;
+        --text: #e8eaf2;
+        --muted: #8b93a7;
+        --accent: #7c8cff;
+        --danger: #ff6b7a;
+        --ok: #4cd39a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 system-ui, sans-serif;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+      }
+      h1 { margin: 0; font-size: 17px; }
+      main {
+        max-width: 1100px;
+        margin: 20px auto;
+        padding: 0 16px;
+        display: grid;
+        gap: 16px;
+      }
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+      }
+      section h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+      input, select, button {
+        font: inherit;
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 7px 10px;
+      }
+      input:focus { outline: 1px solid var(--accent); }
+      button { cursor: pointer; }
+      button:hover { border-color: var(--accent); }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.danger { color: var(--danger); }
+      .row { display: flex; gap: 8px; align-items: center; }
+      .stack { display: grid; gap: 8px; }
+      table { width: 100%; border-collapse: collapse; }
+      td, th { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+      th { color: var(--muted); font-weight: 500; font-size: 12px; }
+      .muted { color: var(--muted); }
+      .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+      .pill.ok { color: var(--ok); border-color: var(--ok); }
+      .pill.warn { color: #e7b85c; border-color: #e7b85c; }
+      #toast { position: fixed; bottom: 16px; right: 16px; max-width: 420px; white-space: pre-wrap; }
+      #jobbar { padding: 6px 0; font-size: 12px; color: var(--muted); min-height: 22px; }
+      #jobbar.busy { color: var(--accent); }
+      #jobbar.error { color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Empyrium Pack Dashboard</h1>
+      <div class="row">
+        <span id="pack-title" class="muted"></span>
+        <input id="secret-input" type="password" placeholder="secret" />
+        <button id="connect">Connect</button>
+      </div>
+    </header>
+    <main>
+      <div id="jobbar"></div>
+      <div class="grid2">
+        <section>
+          <h2>Pack</h2>
+          <div id="pack-info" class="stack"></div>
+          <div class="row stack" style="margin-top: 10px">
+            <label>Pack version</label>
+            <div class="row">
+              <input id="pack-version" style="flex: 1" />
+              <button class="primary" data-act="save-version">Save</button>
+            </div>
+          </div>
+          <div class="stack" style="margin-top: 10px">
+            <label>Loader versions (migrate)</label>
+            <div class="row">
+              <select id="loader">
+                <option value="loader">neoforge/loader</option>
+                <option value="minecraft">minecraft</option>
+              </select>
+              <input id="loader-version" placeholder="e.g. latest" style="flex: 1" />
+              <button class="primary" data-act="migrate">Migrate</button>
+            </div>
+          </div>
+          <div class="row" style="margin-top: 12px">
+            <button data-act="refresh">Refresh index</button>
+            <button data-act="export-mrpack">Export .mrpack (Modrinth)</button>
+          </div>
+        </section>
+        <section>
+          <h2>Add mod</h2>
+          <div class="stack">
+            <div class="row">
+              <select id="add-source">
+                <option value="modrinth">Modrinth id</option>
+                <option value="curseforge">CurseForge id</option>
+                <option value="url">Direct URL</option>
+              </select>
+              <input id="add-query" placeholder="slug / id / URL" style="flex: 1" />
+            </div>
+            <div class="row">
+              <input id="add-version-id" placeholder="version id (optional)" style="flex: 1" />
+              <input id="add-version-filename" placeholder="version filename (optional)" style="flex: 1" />
+            </div>
+            <button class="primary" data-act="add">Add mod</button>
+          </div>
+          <hr style="border-color: var(--border); border-style: solid; border-width: 0 0 1px; margin: 12px 0" />
+          <div class="stack">
+            <label>Upload jar / zip of mods (rebuilds index)</label>
+            <input id="file-input" type="file" accept=".jar,.zip" multiple />
+            <button class="primary" data-act="upload">Upload & register</button>
+          </div>
+        </section>
+      </div>
+      <section>
+        <h2>Mods (<span id="mod-count">0</span>)</h2>
+        <input id="mod-filter" placeholder="Filter… " style="width: 240px; margin-bottom: 8px" />
+        <div style="max-height: 420px; overflow-y: auto">
+          <table>
+            <thead>
+              <tr><th>File</th><th>Status</th><th>Size</th><th></th></tr>
+            </thead>
+            <tbody id="mod-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <div id="toast" hidden class="pill"></div>
+    <script type="module">
+      let secret = sessionStorage.getItem("secret") ?? "";
+      const $ = (id) => document.getElementById(id);
+      const headers = () => ({ "x-secret": secret });
+
+      async function api(path, opts = {}) {
+        const res = await fetch(path, {
+          ...opts,
+          headers: { ...headers(), ...(opts.headers ?? {}) },
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error ?? res.statusText);
+        return body;
+      }
+
+      function toast(msg, isError = false) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.hidden = false;
+        el.style.borderColor = isError ? "var(--danger)" : "var(--ok)";
+        el.style.color = isError ? "var(--danger)" : "var(--text)";
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => (el.hidden = true), 6000);
+      }
+
+      function busy(btn) {
+        btn.disabled = true;
+        return () => (btn.disabled = false);
+      }
+
+      function fmtSize(bytes) {
+        if (!bytes) return "—";
+        return bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e3).toFixed(0)} kB`;
+      }
+
+      function renderMods(mods, filter = "") {
+        const q = filter.toLowerCase();
+        const rows = mods
+          .filter((m) => m.name.toLowerCase().includes(q))
+          .map(
+            (m) => `<tr>
+              <td>${m.name}</td>
+              <td><span class="pill ${m.tracked ? "ok" : "warn"}">${m.tracked ? "tracked" : "untracked"}</span></td>
+              <td class="muted">${fmtSize(m.size)}</td>
+              <td><button class="danger" data-remove="${m.name}">🗑</button></td>
+            </tr>`,
+          );
+        $("mod-rows").innerHTML = rows.join("");
+        $("mod-count").textContent = mods.length;
+        document.querySelectorAll("[data-remove]").forEach((b) =>
+          b.addEventListener("click", async () => {
+            const done = busy(b);
+            try {
+              const r = await api("/api/mods/remove", { method: "POST", body: JSON.stringify({ name: b.dataset.remove }) });
+              toast(r.out);
+              await loadState();
+            } catch (e) {
+              toast(e.message, true);
+            } finally {
+              done();
+            }
+          }),
+        );
+      }
+
+      async function loadState() {
+        try {
+          const s = await api("/api/state");
+          $("pack-title").textContent = `${s.pack.name} v${s.pack.version}`;
+          $("pack-version").value = s.pack.version;
+          $("loader-version").placeholder = `current: ${Object.values(s.pack.versions).join(", ")}`;
+          renderMods(s.mods, $("mod-filter").value);
+        } catch (e) {
+          toast(e.message, true);
+        }
+      }
+
+      $("connect").addEventListener("click", async () => {
+        secret = $("secret-input").value.trim();
+        sessionStorage.setItem("secret", secret);
+        try {
+          await loadState();
+          toast("Connected");
+        } catch {
+          secret = "";
+        }
+      });
+
+      document.addEventListener("click", async (ev) => {
+        const act = ev.target.dataset?.act;
+        if (!act) return;
+        const btn = ev.target;
+        const done = busy(btn);
+        try {
+          if (act === "save-version") {
+            const version = $("pack-version").value.trim();
+            await api("/api/version", { method: "POST", body: JSON.stringify({ version }) });
+            toast(`Version set to ${version}`);
+          } else if (act === "migrate") {
+            const loader = $("loader").value;
+            const version = $("loader-version").value.trim();
+            const r = await api("/api/loader", { method: "POST", body: JSON.stringify({ loader, version }) });
+            toast(r.out);
+          } else if (act === "refresh") {
+            await api("/api/refresh", { method: "POST" });
+            toast("Index refreshed");
+          } else if (act === "export-mrpack") {
+            const r = await api("/api/export", { method: "POST", body: JSON.stringify({ format: "modrinth" }) });
+            toast(`Exported ${r.file}`);
+          } else if (act === "add") {
+            const source = $("add-source").value;
+            const body = { source, query: $("add-query").value.trim() };
+            if (source === "modrinth") {
+              body.projectId = body.query;
+              if ($("add-version-id").value.trim()) body.versionId = $("add-version-id").value.trim();
+              if ($("add-version-filename").value.trim()) body.versionFilename = $("add-version-filename").value.trim();
+            } else if (source === "curseforge") {
+              body.addonId = body.query;
+              if ($("add-version-id").value.trim()) body.fileId = $("add-version-id").value.trim();
+            }
+            const r = await api("/api/mods/add", { method: "POST", body: JSON.stringify(body) });
+            toast(r.out);
+          } else if (act === "upload") {
+            const files = [...$("file-input").files];
+            if (!files.length) return toast("Pick at least one file first", true);
+            const form = new FormData();
+            for (const f of files) form.append("files", f);
+            const r = await api("/api/mods/upload", { method: "POST", body: form });
+            toast(`Registered ${r.registered} of ${r.total} jar(s)`);
+          }
+          await loadState();
+        } catch (e) {
+          toast(e.message, true);
+        } finally {
+          done();
+        }
+      });
+
+      $("add-source").addEventListener("change", () => {
+        const source = $("add-source").value;
+        $("add-query").placeholder = source === "url" ? "https://example.com/mod.jar" : "slug / project id";
+      });
+      $("mod-filter").addEventListener("input", async () => {
+        const s = await api("/api/state");
+        renderMods(s.mods, $("mod-filter").value);
+      });
+
+      async function poll() {
+        if (!secret) return;
+        try {
+          const s = await api("/api/state");
+          const bar = $("jobbar");
+          bar.textContent = s.job ? `${s.job.state === "busy" ? "⏳" : s.job.state === "ok" ? "✔" : "✖"} ${s.job.label}` : "";
+          bar.className = s.job?.state ?? "";
+          if (s.job?.state === "error") bar.textContent += ` — ${s.job.error ?? ""}`;
+        } catch {}
+      }
+      setInterval(poll, 2000);
+      poll();
+      if (sessionStorage.getItem("secret")) {
+        secret = sessionStorage.getItem("secret");
+        loadState();
+      }
+    </script>
+  </body>
+</html>
