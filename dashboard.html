@@ -82,6 +82,7 @@
         <span id="pack-title" class="muted"></span>
         <input id="secret-input" type="password" placeholder="secret" />
         <button id="connect">Connect</button>
+        <button id="forget">Forget</button>
       </div>
     </header>
     <main>
@@ -150,11 +151,28 @@
           </table>
         </div>
       </section>
+      <section>
+        <h2>Pack directory (<span id="pack-file-count">0</span>)</h2>
+        <div class="row" style="margin-bottom: 8px">
+          <input id="pack-dir" placeholder="new/folder" style="flex: 1" />
+          <button data-act="mkdir-pack">New folder</button>
+          <button data-act="refresh-pack">Refresh files</button>
+        </div>
+        <div style="max-height: 300px; overflow-y: auto">
+          <table>
+            <thead>
+              <tr><th>Path</th><th>Type</th><th>Size</th><th></th></tr>
+            </thead>
+            <tbody id="pack-rows"></tbody>
+          </table>
+        </div>
+      </section>
     </main>
     <div id="toast" hidden class="pill"></div>
     <script type="module">
-      let secret = sessionStorage.getItem("secret") ?? "";
+      let secret = localStorage.getItem("secret") ?? "";
       const $ = (id) => document.getElementById(id);
+      $("secret-input").value = secret;
       const headers = () => ({ "x-secret": secret });
 
       async function api(path, opts = {}) {
@@ -187,16 +205,26 @@
         return bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e3).toFixed(0)} kB`;
       }
 
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (char) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[char]);
+      }
+
       function renderMods(mods, filter = "") {
         const q = filter.toLowerCase();
         const rows = mods
           .filter((m) => m.name.toLowerCase().includes(q))
           .map(
             (m) => `<tr>
-              <td>${m.name}</td>
+              <td>${escapeHtml(m.name)}</td>
               <td><span class="pill ${m.tracked ? "ok" : "warn"}">${m.tracked ? "tracked" : "untracked"}</span></td>
               <td class="muted">${fmtSize(m.size)}</td>
-              <td><button class="danger" data-remove="${m.name}">🗑</button></td>
+              <td><button class="danger" data-remove="${escapeHtml(m.name)}">🗑</button></td>
             </tr>`,
           );
         $("mod-rows").innerHTML = rows.join("");
@@ -217,27 +245,53 @@
         );
       }
 
+      function renderPackFiles(files) {
+        const rows = files.map((file) => {
+          const path = escapeHtml(file.path);
+          const protectedFile = file.path === "pack.toml" || file.path === "index.toml";
+          return `<tr>
+            <td>${path}</td>
+            <td>${file.isDirectory ? "folder" : "file"}</td>
+            <td class="muted">${file.isDirectory ? "—" : fmtSize(file.size)}</td>
+            <td>${protectedFile ? '<span class="muted">protected</span>' : `<button class="danger" data-act="delete-pack" data-path="${path}">Delete</button>`}</td>
+          </tr>`;
+        });
+        $("pack-rows").innerHTML = rows.join("");
+        $("pack-file-count").textContent = files.length;
+      }
+
       async function loadState() {
-        try {
-          const s = await api("/api/state");
-          $("pack-title").textContent = `${s.pack.name} v${s.pack.version}`;
-          $("pack-version").value = s.pack.version;
-          $("loader-version").placeholder = `current: ${Object.values(s.pack.versions).join(", ")}`;
-          renderMods(s.mods, $("mod-filter").value);
-        } catch (e) {
-          toast(e.message, true);
-        }
+        const [s, packFiles] = await Promise.all([
+          api("/api/state"),
+          api("/api/pack/files"),
+        ]);
+        $("pack-title").textContent = `${s.pack.name} v${s.pack.version}`;
+        $("pack-version").value = s.pack.version;
+        $("loader-version").placeholder = `current: ${Object.values(s.pack.versions).join(", ")}`;
+        renderMods(s.mods, $("mod-filter").value);
+        renderPackFiles(packFiles.files);
       }
 
       $("connect").addEventListener("click", async () => {
+        const previous = secret;
         secret = $("secret-input").value.trim();
-        sessionStorage.setItem("secret", secret);
         try {
           await loadState();
+          localStorage.setItem("secret", secret);
           toast("Connected");
-        } catch {
-          secret = "";
+        } catch (e) {
+          secret = previous;
+          $("secret-input").value = previous;
+          if (!previous) localStorage.removeItem("secret");
+          toast(e.message || "Invalid secret", true);
         }
+      });
+
+      $("forget").addEventListener("click", () => {
+        secret = "";
+        localStorage.removeItem("secret");
+        $("secret-input").value = "";
+        toast("Secret forgotten");
       });
 
       document.addEventListener("click", async (ev) => {
@@ -246,7 +300,21 @@
         const btn = ev.target;
         const done = busy(btn);
         try {
-          if (act === "save-version") {
+          if (act === "mkdir-pack") {
+            const path = $("pack-dir").value.trim();
+            if (!path) return toast("Enter a folder path", true);
+            await api("/api/pack/mkdir", { method: "POST", body: JSON.stringify({ path }) });
+            $("pack-dir").value = "";
+            toast(`Created ${path}`);
+          } else if (act === "delete-pack") {
+            const path = btn.dataset.path;
+            if (!path || !confirm(`Delete ${path}?`)) return;
+            await api("/api/pack/delete", { method: "POST", body: JSON.stringify({ path }) });
+            toast(`Deleted ${path}`);
+          } else if (act === "refresh-pack") {
+            await api("/api/pack/files");
+            toast("Pack files refreshed");
+          } else if (act === "save-version") {
             const version = $("pack-version").value.trim();
             await api("/api/version", { method: "POST", body: JSON.stringify({ version }) });
             toast(`Version set to ${version}`);
@@ -295,8 +363,12 @@
         $("add-query").placeholder = source === "url" ? "https://example.com/mod.jar" : "slug / project id";
       });
       $("mod-filter").addEventListener("input", async () => {
-        const s = await api("/api/state");
-        renderMods(s.mods, $("mod-filter").value);
+        try {
+          const s = await api("/api/state");
+          renderMods(s.mods, $("mod-filter").value);
+        } catch (e) {
+          toast(e.message, true);
+        }
       });
 
       async function poll() {
@@ -311,9 +383,12 @@
       }
       setInterval(poll, 2000);
       poll();
-      if (sessionStorage.getItem("secret")) {
-        secret = sessionStorage.getItem("secret");
-        loadState();
+      if (secret) {
+        loadState().catch(() => {
+          secret = "";
+          localStorage.removeItem("secret");
+          $("secret-input").value = "";
+        });
       }
     </script>
   </body>

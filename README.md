@@ -25,7 +25,8 @@ DASHBOARD_SECRET=your-long-random-secret
 ```
 
 Every request must send the secret as the `x-secret` header (the UI does this after you paste it
-in the top bar). Open `http://localhost:$PORT/` and paste the secret to connect.
+in the top bar). Open `http://localhost:$PORT/` and paste the secret to connect. A successful
+connection saves the secret in browser `localStorage`; **Forget** removes it.
 
 ### Features
 
@@ -40,9 +41,12 @@ in the top bar). Open `http://localhost:$PORT/` and paste the secret to connect.
 - **Remove mod** — metadata files are removed via `packwiz remove`; plain jars are deleted from
   disk and the index
 - **Export** — build a `.mrpack` (Modrinth) of the current pack
+- **Pack directory** — list files and folders, create folders, and delete entries. `pack.toml`
+  and `index.toml` are protected from deletion.
 - **Pack serving** — everything under `pack/` is served at `/pack/...` without authentication
   (launchers can't send custom headers); the dashboard and its API remain secret-protected
 
 API routes (all under the same secret header): `GET /api/state`,
+`GET /api/pack/files`, `POST /api/pack/mkdir`, `POST /api/pack/delete`,
 `POST /api/version`, `POST /api/loader`, `POST /api/mods/add`, `POST /api/mods/upload`,
 `POST /api/mods/remove`, `POST /api/export`, `POST /api/refresh`.

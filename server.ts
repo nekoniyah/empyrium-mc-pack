@@ -1,13 +1,16 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import {
   modsDir,
+  indexFile,
+  isInPackFolder,
   packFile,
   packFolder,
   packwiz,
   readIndex,
   readPack,
+  scanPackFiles,
   sha256File,
   writeIndex,
   type Index,
@@ -188,6 +191,13 @@ function json(body: unknown, status = 200): Response {
 
 const authorized = (req: Request) => req.headers.get("x-secret") === SECRET;
 
+function packPath(value: unknown): string | null {
+  if (typeof value !== "string" || !value || value.includes("\0")) return null;
+  const file = resolve(packFolder, value);
+  if (file === packFolder || !isInPackFolder(file)) return null;
+  return file;
+}
+
 async function serveDashboard(): Promise<Response> {
   const html = await Bun.file(join(import.meta.dir, "dashboard.html")).text();
   return new Response(html, {
@@ -196,7 +206,9 @@ async function serveDashboard(): Promise<Response> {
 }
 
 async function servePackFiles(pathname: string): Promise<Response | null> {
-  const rel = pathname.startsWith("/pack/") ? pathname.slice("/pack/".length) : null;
+  const rel = pathname.startsWith("/pack/")
+    ? pathname.slice("/pack/".length)
+    : null;
   if (!rel?.length) return null;
   let decoded: string;
   try {
@@ -224,6 +236,30 @@ const server = Bun.serve({
     if (packFileResponse) return packFileResponse;
     if (!authorized(req)) return json({ error: "Unauthorized" }, 401);
     try {
+      if (url.pathname === "/api/pack/files" && req.method === "GET") {
+        return json({ files: await scanPackFiles() });
+      }
+      if (url.pathname === "/api/pack/mkdir" && req.method === "POST") {
+        const { path } = (await req.json()) as { path?: string };
+        const dir = packPath(path);
+        if (!dir) return json({ error: "Invalid pack path" }, 400);
+        await run(`mkdir ${path}`, async () => {
+          await mkdir(dir, { recursive: true });
+        });
+        return json({ ok: true });
+      }
+      if (url.pathname === "/api/pack/delete" && req.method === "POST") {
+        const { path } = (await req.json()) as { path?: string };
+        const file = packPath(path);
+        if (!file) return json({ error: "Invalid pack path" }, 400);
+        if (file === packFile || file === indexFile)
+          return json({ error: "Pack metadata cannot be deleted" }, 400);
+        await run(`delete ${path}`, async () => {
+          await rm(file, { recursive: true });
+          await refreshIndex();
+        });
+        return json({ ok: true });
+      }
       if (url.pathname === "/api/state" && req.method === "GET") {
         const [pack, mods] = await Promise.all([readPack(), listMods()]);
         return json({

@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
-import { join, resolve } from "node:path";
+import { stat } from "node:fs/promises";
+import { join, resolve, relative, sep } from "node:path";
 
 export const packFolder = resolve(import.meta.dir, "pack");
 export const packFile = join(packFolder, "pack.toml");
 export const indexFile = join(packFolder, "index.toml");
-export const modsDir = join(packFolder, "client-data", "mods");
+export const modsDir = join(packFolder, "mods");
 export const packwizBinary = join(import.meta.dir, "bin", "packwiz");
 
 const commonFlags = ["--pack-file", packFile, "--meta-folder-base", packFolder];
@@ -40,9 +41,13 @@ export function packwiz(args: string[]): Promise<PackwizResult> {
       [...commonFlags, ...args],
       { cwd: packFolder, maxBuffer: 16 * 1024 * 1024 },
       (error, stdout, stderr) => {
-        const code = (error as { code?: number } | null)?.code ?? (error ? 1 : 0);
+        const code =
+          (error as { code?: number } | null)?.code ?? (error ? 1 : 0);
         if (code !== 0) {
-          const err = new Error(stderr.trim() || error!.message) as Error & { stdout?: string; stderr?: string };
+          const err = new Error(stderr.trim() || error!.message) as Error & {
+            stdout?: string;
+            stderr?: string;
+          };
           err.stdout = stdout;
           err.stderr = stderr;
           rej(err);
@@ -83,4 +88,36 @@ export async function sha256File(path: string): Promise<string> {
   const hasher = new Bun.CryptoHasher("sha256");
   hasher.update(await Bun.file(path).arrayBuffer());
   return hasher.digest("hex");
+}
+
+// New utility to get the relative path of a file from the pack folder
+export function getRelativePath(filePath: string): string {
+  return relative(packFolder, filePath);
+}
+
+// New utility to check if a file is in the pack folder
+export function isInPackFolder(filePath: string): boolean {
+  const resolvedPath = resolve(packFolder, filePath);
+  return (
+    resolvedPath.startsWith(packFolder + sep) || resolvedPath === packFolder
+  );
+}
+
+// New utility to scan the entire pack directory recursively
+export async function scanPackFiles(): Promise<{ path: string; isDirectory: boolean; size?: number }[]> {
+  const files: { path: string; isDirectory: boolean; size?: number }[] = [];
+
+  // Use Bun's recursive glob to scan the pack folder
+  const glob = new Bun.Glob("**/*");
+  for await (const entry of glob.scan({ cwd: packFolder, onlyFiles: false })) {
+    const fullPath = join(packFolder, entry);
+    const relPath = getRelativePath(fullPath);
+    const stats = await stat(fullPath);
+    if (stats.isDirectory()) {
+      files.push({ path: relPath, isDirectory: true });
+    } else {
+      files.push({ path: relPath, isDirectory: false, size: stats.size });
+    }
+  }
+  return files.sort((a, b) => a.path.localeCompare(b.path));
 }
